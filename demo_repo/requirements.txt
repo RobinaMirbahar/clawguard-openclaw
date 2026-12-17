@@ -1,0 +1,4 @@
+# Intentionally pinned vulnerable versions for ClawGuard CVE remediation demo
+urllib3==1.26.4
+PyYAML==5.3.1
+requests==2.25.1

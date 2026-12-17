@@ -1,0 +1,28 @@
+{
+  "id": "clawguard",
+  "name": "ClawGuard OpenShell Guard",
+  "version": "1.0.0",
+  "description": "Pre-tool-call security guard and audit logger enforcing NVIDIA OpenShell sandbox invariants inside OpenClaw.",
+  "entry": "index.ts",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "policyPath": {
+        "type": "string",
+        "default": "policies/clawguard-strict.yaml",
+        "description": "Path to the NVIDIA OpenShell v1 policy YAML."
+      },
+      "sandboxRoot": {
+        "type": "string",
+        "default": "/sandbox",
+        "description": "Allowed writable sandbox root directory."
+      },
+      "strictMode": {
+        "type": "boolean",
+        "default": true,
+        "description": "Block disallowed tool calls instead of audit-only logging."
+      }
+    }
+  }
+}

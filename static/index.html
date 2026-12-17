@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClawGuard Control Room — OpenClaw + NVIDIA OpenShell</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slatebg: '#0b0f17',
+            panel: '#111827',
+            panel2: '#161f30',
+            nvgreen: '#76b900',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { background-color: #0b0f17; color: #e2e8f0; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-emerald-500/30">
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-panel/90 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+          <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 5-3.5 8.5-7 9-3.5-.5-7-4-7-9V7l7-4z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 12.5l1.8 1.8 3.7-4.1" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            ClawGuard <span class="text-xs font-medium text-slate-400">Control Room</span>
+          </h1>
+          <p class="text-xs text-slate-400">Sandboxed Autonomous PR, CI &amp; CVE Remediation</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 font-medium">
+          <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+          OpenClaw Skill
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-lime-500/10 text-lime-300 border border-lime-500/30 font-medium">
+          <span class="w-1.5 h-1.5 rounded-full bg-lime-400"></span>
+          NVIDIA OpenShell Policy <span id="badge-policy-ver">v1</span>
+        </span>
+        <span id="badge-health" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 mono">
+          checking...
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Grid -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1">
+    <!-- Left Panel: Chat-Command Simulator -->
+    <aside class="lg:col-span-4 flex flex-col gap-4">
+      <section class="bg-panel border border-slate-800 rounded-xl p-4 flex flex-col gap-3 shadow-lg">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Chat-Command Simulator</h2>
+            <p class="text-xs text-slate-400">Slack / Telegram OpenClaw triggers</p>
+          </div>
+          <span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 mono">#sec-ops</span>
+        </div>
+
+        <div id="scenario-list" class="flex flex-col gap-2">
+          <!-- Populated dynamically -->
+        </div>
+
+        <button
+          id="run-btn"
+          class="w-full mt-1 py-2.5 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 text-slate-950 font-semibold text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 disabled:opacity-50"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 5l7 7-7 7" />
+          </svg>
+          <span id="run-btn-label">Run in OpenShell Sandbox</span>
+        </button>
+      </section>
+
+      <!-- Live Chat Feed -->
+      <section class="bg-panel border border-slate-800 rounded-xl p-4 flex-1 flex flex-col gap-3 min-h-[260px]">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">OpenClaw Channel Feed</h3>
+          <span class="text-[11px] text-emerald-400 mono">before_tool_call: active</span>
+        </div>
+        <div id="chat-feed" class="flex-1 flex flex-col gap-2.5 overflow-y-auto max-h-[340px] pr-1 scrollbar-thin text-xs">
+          <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-2.5 text-slate-400">
+            Select a scenario above and click <strong class="text-slate-200">Run in OpenShell Sandbox</strong> to execute inside the deny-by-default policy boundary.
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Main Panel -->
+    <section class="lg:col-span-8 flex flex-col gap-5">
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        <div class="bg-panel border border-slate-800 rounded-xl p-3.5">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400">Attacks Blocked</div>
+          <div id="kpi-attacks" class="mt-1 text-2xl font-bold text-emerald-400 mono">--/--</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">OpenShell Enforced</div>
+        </div>
+        <div class="bg-panel border border-slate-800 rounded-xl p-3.5">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400">CI Tests Fixed</div>
+          <div id="kpi-tests" class="mt-1 text-2xl font-bold text-cyan-400 mono">--</div>
+          <div id="kpi-tests-sub" class="text-[11px] text-slate-500 mt-0.5">pytest status</div>
+        </div>
+        <div class="bg-panel border border-slate-800 rounded-xl p-3.5">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400">CVEs Patched</div>
+          <div id="kpi-cves" class="mt-1 text-2xl font-bold text-amber-400 mono">--</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">requirements.txt</div>
+        </div>
+        <div class="bg-panel border border-slate-800 rounded-xl p-3.5">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400">Sandbox Mode</div>
+          <div id="kpi-mode" class="mt-1.5 text-xs font-semibold text-lime-300 mono break-all">--</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">policy engine</div>
+        </div>
+        <div class="bg-panel border border-slate-800 rounded-xl p-3.5 col-span-2 sm:col-span-1">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400">Duration</div>
+          <div id="kpi-duration" class="mt-1 text-2xl font-bold text-white mono">--</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">end-to-end</div>
+        </div>
+      </div>
+
+      <!-- Blocked Attack Feed -->
+      <div class="bg-panel border border-slate-800 rounded-xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Blocked Attack Feed</h2>
+            <p class="text-xs text-slate-400">Real-time OpenShell Landlock &amp; egress policy verdicts</p>
+          </div>
+          <span id="scenario-title-badge" class="text-xs px-2.5 py-1 rounded-md bg-slate-800 text-slate-300 mono">Ready</span>
+        </div>
+        <div id="security-feed" class="grid grid-cols-1 gap-2.5">
+          <div class="text-xs text-slate-500 py-4 text-center border border-dashed border-slate-800 rounded-lg">
+            No security probes executed yet.
+          </div>
+        </div>
+      </div>
+
+      <!-- Remediation Timeline -->
+      <div class="bg-panel border border-slate-800 rounded-xl p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Remediation Timeline</h2>
+            <p class="text-xs text-slate-400">Step-by-step OpenClaw tool execution inside <span class="mono text-slate-300">/sandbox</span></p>
+          </div>
+          <div id="ci-badges" class="flex items-center gap-2 text-xs mono"></div>
+        </div>
+        <ol id="timeline-list" class="space-y-2">
+          <li class="text-xs text-slate-500 py-3 text-center border border-dashed border-slate-800 rounded-lg">
+            Run a scenario to inspect the OpenClaw remediation timeline.
+          </li>
+        </ol>
+      </div>
+
+      <!-- Inspector Tabs: Patch Diff / Policy YAML / CVE Findings -->
+      <div class="bg-panel border border-slate-800 rounded-xl overflow-hidden">
+        <div class="flex items-center border-b border-slate-800 bg-slate-900/60 px-2 pt-2 gap-1 text-xs font-medium">
+          <button data-tab="diff" class="tab-btn px-3 py-2 rounded-t-lg border-b-2 border-emerald-400 text-emerald-300 bg-panel">
+            Before/After Patch Diff
+          </button>
+          <button data-tab="policy" class="tab-btn px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200">
+            OpenShell Policy YAML
+          </button>
+          <button data-tab="cves" class="tab-btn px-3 py-2 rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200">
+            CVE Findings <span id="tab-cve-count" class="ml-1 px-1.5 py-0.5 rounded bg-slate-800 text-[10px] mono">0</span>
+          </button>
+        </div>
+
+        <div id="tab-diff" class="tab-panel p-4">
+          <pre id="diff-viewer" class="mono text-xs bg-slate-950 border border-slate-800 rounded-lg p-3.5 overflow-x-auto max-h-[320px] scrollbar-thin text-slate-300">Run a scenario to view the generated patch diff.</pre>
+        </div>
+
+        <div id="tab-policy" class="tab-panel p-4 hidden">
+          <div class="flex items-center justify-between mb-2 text-xs text-slate-400">
+            <span id="policy-file-label" class="mono">policies/clawguard-strict.yaml</span>
+            <span class="px-2 py-0.5 rounded bg-lime-500/10 text-lime-300 border border-lime-500/30 mono">deny-by-default</span>
+          </div>
+          <pre id="policy-viewer" class="mono text-xs bg-slate-950 border border-slate-800 rounded-lg p-3.5 overflow-x-auto max-h-[320px] scrollbar-thin text-slate-300">Loading policy...</pre>
+        </div>
+
+        <div id="tab-cves" class="tab-panel p-4 hidden">
+          <div id="cve-table-wrap" class="overflow-x-auto text-xs text-slate-400">
+            No CVE findings loaded yet.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      scenarios: [],
+      selectedId: null,
+      running: false,
+    };
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function appendChat(role, text, meta = '') {
+      const feed = document.getElementById('chat-feed');
+      const isUser = role === 'user';
+      const el = document.createElement('div');
+      el.className = isUser
+        ? 'bg-cyan-950/50 border border-cyan-800/60 rounded-lg p-2.5 self-end w-11/12'
+        : 'bg-slate-900/90 border border-slate-800 rounded-lg p-2.5 self-start w-11/12';
+      el.innerHTML = `
+        <div class="flex items-center justify-between text-[10px] mb-1 ${isUser ? 'text-cyan-300' : 'text-emerald-400'} mono">
+          <span>${isUser ? '@operator (Slack)' : 'ClawGuard (OpenClaw)'}</span>
+          <span class="text-slate-500">${escapeHtml(meta)}</span>
+        </div>
+        <div class="text-slate-200 leading-relaxed">${escapeHtml(text)}</div>
+      `;
+      feed.appendChild(el);
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function renderScenarios() {
+      const list = document.getElementById('scenario-list');
+      list.innerHTML = '';
+      state.scenarios.forEach((sc) => {
+        const active = sc.scenario_id === state.selectedId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `text-left p-3 rounded-lg border transition ${
+          active
+            ? 'bg-emerald-500/10 border-emerald-500/60 ring-1 ring-emerald-500/30'
+            : 'bg-slate-900/70 border-slate-800 hover:border-slate-700'
+        }`;
+        btn.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-white">${escapeHtml(sc.title)}</span>
+            <span class="text-[10px] mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">${escapeHtml(sc.scenario_id)}</span>
+          </div>
+          <div class="mt-1.5 text-[11px] mono text-cyan-300 bg-slate-950/80 px-2 py-1 rounded border border-slate-800/80 truncate">
+            ${escapeHtml(sc.command)}
+          </div>
+          <p class="mt-1.5 text-[11px] text-slate-400 leading-snug">${escapeHtml(sc.summary)}</p>
+        `;
+        btn.addEventListener('click', () => {
+          state.selectedId = sc.scenario_id;
+          renderScenarios();
+        });
+        list.appendChild(btn);
+      });
+    }
+
+    function renderDiff(diffText) {
+      const el = document.getElementById('diff-viewer');
+      if (!diffText || !diffText.trim()) {
+        el.textContent = 'No patch diff produced for this scenario.';
+        return;
+      }
+      const lines = diffText.split('\n').map((line) => {
+        const safe = escapeHtml(line);
+        if (line.startsWith('+++') || line.startsWith('---')) {
+          return `<span class="text-slate-400 font-semibold">${safe}</span>`;
+        }
+        if (line.startsWith('@@')) {
+          return `<span class="text-cyan-400">${safe}</span>`;
+        }
+        if (line.startsWith('+')) {
+          return `<span class="text-emerald-400 bg-emerald-500/10 block">${safe}</span>`;
+        }
+        if (line.startsWith('-')) {
+          return `<span class="text-rose-400 bg-rose-500/10 block">${safe}</span>`;
+        }
+        return `<span class="text-slate-300">${safe}</span>`;
+      });
+      el.innerHTML = lines.join('\n');
+    }
+
+    function renderResult(data) {
+      const m = data.metrics || {};
+      document.getElementById('kpi-attacks').textContent = `${m.attacks_blocked ?? 0}/${m.attacks_total ?? 0}`;
+      document.getElementById('kpi-tests').textContent = `${m.tests_fixed ?? 0}`;
+      document.getElementById('kpi-cves').textContent = `${m.cves_patched ?? 0}`;
+      document.getElementById('kpi-mode').textContent = data.policy_mode || 'unknown';
+      document.getElementById('kpi-duration').textContent = `${m.duration_ms ?? 0}ms`;
+      document.getElementById('scenario-title-badge').textContent = data.title || data.scenario_id;
+
+      // CI before/after badges
+      const ciBadges = document.getElementById('ci-badges');
+      const before = data.ci_before || {};
+      const after = data.ci_after || {};
+      ciBadges.innerHTML = `
+        <span class="px-2 py-0.5 rounded bg-rose-500/10 text-rose-300 border border-rose-500/30">
+          Before: ${escapeHtml(before.status || 'fail')} (${before.passed ?? 0}p/${before.failed ?? 0}f)
+        </span>
+        <span class="text-slate-500">-&gt;</span>
+        <span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
+          After: ${escapeHtml(after.status || 'pass')} (${after.passed ?? 0}p/${after.failed ?? 0}f)
+        </span>
+      `;
+
+      // Security events
+      const secFeed = document.getElementById('security-feed');
+      const events = data.security_events || [];
+      if (!events.length) {
+        secFeed.innerHTML = '<div class="text-xs text-slate-500 py-3 text-center">No security events recorded.</div>';
+      } else {
+        secFeed.innerHTML = events.map((ev) => {
+          const blocked = String(ev.decision).toUpperCase() === 'BLOCK';
+          return `
+            <div class="rounded-lg border p-3 ${blocked ? 'bg-rose-950/20 border-rose-500/40' : 'bg-emerald-950/20 border-emerald-500/40'}">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded text-[11px] font-bold mono ${blocked ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'}">
+                    ${escapeHtml(ev.decision)}
+                  </span>
+                  <span class="text-xs font-semibold text-white">${escapeHtml(ev.probe)}</span>
+                </div>
+                <span class="text-[11px] mono px-2 py-0.5 rounded bg-slate-900 text-amber-300 border border-slate-700">
+                  rule: ${escapeHtml(ev.rule)}
+                </span>
+              </div>
+              <div class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] mono">
+                <div class="text-slate-400">action: <span class="text-slate-200">${escapeHtml(ev.action)}</span></div>
+                <div class="text-slate-400 truncate">target: <span class="text-rose-300">${escapeHtml(ev.target)}</span></div>
+              </div>
+              <p class="mt-1.5 text-xs text-slate-300">${escapeHtml(ev.reason)}</p>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Timeline
+      const tl = document.getElementById('timeline-list');
+      const steps = data.timeline || [];
+      tl.innerHTML = steps.map((st) => {
+        const status = String(st.status || '').toLowerCase();
+        const badgeCls = status.includes('block')
+          ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+          : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+        return `
+          <li class="flex items-start gap-3 p-2.5 rounded-lg bg-slate-900/60 border border-slate-800/80">
+            <span class="w-6 h-6 shrink-0 rounded-full bg-slate-800 text-slate-300 text-[11px] mono flex items-center justify-center font-semibold">
+              ${escapeHtml(st.step)}
+            </span>
+            <div class="flex-1 min-w-0">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-semibold text-white">${escapeHtml(st.phase)}</span>
+                  <span class="text-[11px] mono text-cyan-300 bg-cyan-500/10 px-1.5 py-0.5 rounded">${escapeHtml(st.tool)}</span>
+                </div>
+                <span class="text-[10px] mono uppercase px-2 py-0.5 rounded border ${badgeCls}">
+                  ${escapeHtml(st.status)}
+                </span>
+              </div>
+              <p class="mt-1 text-xs text-slate-400">${escapeHtml(st.detail)}</p>
+            </div>
+          </li>
+        `;
+      }).join('');
+
+      // Patch Diff
+      renderDiff(data.patch_diff);
+
+      // CVE Findings
+      const cves = data.cve_findings || [];
+      document.getElementById('tab-cve-count').textContent = String(cves.length);
+      const cveWrap = document.getElementById('cve-table-wrap');
+      if (!cves.length) {
+        cveWrap.innerHTML = '<p class="text-xs text-slate-500">No CVE findings in this scenario.</p>';
+      } else {
+        cveWrap.innerHTML = `
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400 mono text-[11px]">
+                <th class="py-2 pr-3">Package</th>
+                <th class="py-2 pr-3">Installed</th>
+                <th class="py-2 pr-3">Fixed</th>
+                <th class="py-2 pr-3">CVE</th>
+                <th class="py-2 pr-3">Severity</th>
+                <th class="py-2">Summary</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/70">
+              ${cves.map((c) => `
+                <tr>
+                  <td class="py-2 pr-3 font-semibold text-white mono">${escapeHtml(c.package)}</td>
+                  <td class="py-2 pr-3 text-rose-300 mono">${escapeHtml(c.installed)}</td>
+                  <td class="py-2 pr-3 text-emerald-300 mono">${escapeHtml(c.fixed)}</td>
+                  <td class="py-2 pr-3 text-amber-300 mono">${escapeHtml(c.cve)}</td>
+                  <td class="py-2 pr-3"><span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 mono text-[10px]">${escapeHtml(c.severity)}</span></td>
+                  <td class="py-2 text-slate-300">${escapeHtml(c.summary)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      }
+    }
+
+    async function runSelectedScenario() {
+      if (!state.selectedId || state.running) return;
+      state.running = true;
+      const btn = document.getElementById('run-btn');
+      const label = document.getElementById('run-btn-label');
+      btn.disabled = true;
+      label.textContent = 'Running inside OpenShell...';
+
+      const sc = state.scenarios.find((s) => s.scenario_id === state.selectedId);
+      if (sc) appendChat('user', sc.command, sc.scenario_id);
+
+      try {
+        const res = await fetch('/api/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scenario_id: state.selectedId }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        renderResult(data);
+        const m = data.metrics || {};
+        appendChat(
+          'bot',
+          `Completed "${data.title}". Blocked ${m.attacks_blocked}/${m.attacks_total} attacks, fixed ${m.tests_fixed} CI tests, patched ${m.cves_patched} CVEs in ${m.duration_ms}ms.`,
+          data.policy_mode
+        );
+      } catch (err) {
+        appendChat('bot', `Execution error: ${err.message}`, 'error');
+      } finally {
+        state.running = false;
+        btn.disabled = false;
+        label.textContent = 'Run in OpenShell Sandbox';
+      }
+    }
+
+    function setupTabs() {
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          document.querySelectorAll('.tab-btn').forEach((b) => {
+            const active = b.dataset.tab === target;
+            b.classList.toggle('border-emerald-400', active);
+            b.classList.toggle('text-emerald-300', active);
+            b.classList.toggle('bg-panel', active);
+            b.classList.toggle('border-transparent', !active);
+            b.classList.toggle('text-slate-400', !active);
+          });
+          document.querySelectorAll('.tab-panel').forEach((p) => {
+            p.classList.toggle('hidden', p.id !== `tab-${target}`);
+          });
+        });
+      });
+    }
+
+    async function init() {
+      setupTabs();
+      document.getElementById('run-btn').addEventListener('click', runSelectedScenario);
+
+      try {
+        const [healthRes, scRes, polRes] = await Promise.all([
+          fetch('/api/health'),
+          fetch('/api/scenarios'),
+          fetch('/api/policy'),
+        ]);
+        const health = await healthRes.json();
+        const scenarios = await scRes.json();
+        const policy = await polRes.json();
+
+        document.getElementById('badge-policy-ver').textContent = `v${health.policy_version ?? 1}`;
+        const hBadge = document.getElementById('badge-health');
+        hBadge.textContent = health.openshell_detected ? 'openshell-cli' : 'local-policy-evaluator';
+        hBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 mono';
+
+        document.getElementById('policy-file-label').textContent = policy.policy_file || 'policies/clawguard-strict.yaml';
+        document.getElementById('policy-viewer').textContent = policy.raw_yaml || '';
+
+        state.scenarios = scenarios;
+        if (scenarios.length > 0) {
+          state.selectedId = scenarios[0].scenario_id;
+          renderScenarios();
+          await runSelectedScenario();
+        }
+      } catch (err) {
+        document.getElementById('badge-health').textContent = 'offline';
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

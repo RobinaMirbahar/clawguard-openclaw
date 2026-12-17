@@ -1,0 +1,19 @@
+{
+  "name": "@clawguard/openclaw-plugin",
+  "version": "1.0.0",
+  "description": "OpenClaw plugin registering before_tool_call guard and audit hooks aligned with NVIDIA OpenShell v1 policies.",
+  "type": "module",
+  "main": "index.ts",
+  "types": "index.ts",
+  "private": true,
+  "keywords": [
+    "openclaw",
+    "openshell",
+    "security",
+    "sandbox",
+    "clawguard"
+  ],
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  }
+}

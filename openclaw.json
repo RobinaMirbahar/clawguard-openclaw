@@ -1,0 +1,27 @@
+{
+  "skills": {
+    "load": {
+      "extraDirs": [
+        "./skill"
+      ]
+    },
+    "entries": {
+      "clawguard": {
+        "enabled": true
+      }
+    }
+  },
+  "plugins": {
+    "entries": {
+      "clawguard": {
+        "enabled": true,
+        "path": "./plugin",
+        "config": {
+          "policyPath": "policies/clawguard-strict.yaml",
+          "sandboxRoot": "/sandbox",
+          "strictMode": true
+        }
+      }
+    }
+  }
+}
