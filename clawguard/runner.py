@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from clawguard.llm_fixer import generate_gemini_patch
 from clawguard.policy_engine import PROJECT_ROOT, PolicyEngine
 from clawguard.scenarios import get_scenario
 
@@ -131,13 +132,24 @@ def _run_real_sandbox_pytest() -> tuple[Dict[str, Any], Dict[str, Any]]:
             "summary": b_out.splitlines()[-1] if b_out else "pytest failed",
         }
 
-        # Apply the sanitized percentage discount fix inside the isolated sandbox copy
+        # Try real Gemini LLM patch generation first; fall back cleanly if API key is missing/depleted
         app_file = sandbox_repo / "app.py"
         text = app_file.read_text(encoding="utf-8")
-        patched = text.replace(
-            "discounted = subtotal - (rate * 100.0)",
-            "discounted = max(0.0, subtotal * (1.0 - rate))",
+        pr_diff_path = sandbox_repo / "pr_patch_untrusted.diff"
+        pr_diff_text = pr_diff_path.read_text(encoding="utf-8") if pr_diff_path.exists() else ""
+        llm_res = generate_gemini_patch(
+            source_code=text,
+            file_path="demo_repo/app.py",
+            pytest_output=b_out,
+            pr_diff=pr_diff_text,
         )
+        if llm_res.get("live") and llm_res.get("fixed_code"):
+            patched = llm_res["fixed_code"]
+        else:
+            patched = text.replace(
+                "discounted = subtotal - (rate * 100.0)",
+                "discounted = max(0.0, subtotal * (1.0 - rate))",
+            )
         app_file.write_text(patched, encoding="utf-8")
 
         after_proc = subprocess.run(
