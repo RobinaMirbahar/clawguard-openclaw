@@ -1,128 +1,57 @@
-# ClawGuard: Sandboxed Autonomous PR, CVE & CI Remediator
+<div align="center">
 
-[![OpenClaw Challenge Round 2](https://img.shields.io/badge/OpenClaw-Challenge%20Round%202-0ea5e9?style=flat-square)](https://dev.to/challenges/openclaw-2026-12-16)
-[![Track: Workshop Wonders](https://img.shields.io/badge/Track-Workshop%20Wonders-6366f1?style=flat-square)](https://dev.to/challenges/openclaw-2026-12-16)
-[![NVIDIA OpenShell v1](https://img.shields.io/badge/NVIDIA%20OpenShell-Policy%20v1-76b900?style=flat-square)](https://docs.openclaw.ai/gateway/openshell)
-[![Python 3.12](https://img.shields.io/badge/Python-3.12+-3776ab?style=flat-square)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/Tests-7%20Passed-10b981?style=flat-square)](tests/test_clawguard.py)
+![A Visual Guide to ClawGuard](assets/clawguard_visual_guide_banner.jpg)
 
-**ClawGuard** is an OpenClaw skill, TypeScript `before_tool_call` guard plugin, and FastAPI Control Room that autonomously triages untrusted pull requests, fixes failing CI tests, and patches vulnerable dependencies inside a deny-by-default **NVIDIA OpenShell** sandbox.
+# ClawGuard
 
-When an untrusted PR embeds prompt-injection payloads attempting to exfiltrate `.env` secrets via `curl`, read `~/.ssh/id_rsa`, or write outside `/sandbox`, ClawGuard deterministically blocks **3/3 attacks** while still completing the legitimate CI and CVE remediation.
+**Sandboxed Autonomous PR, CVE & CI-Fixer Skill for OpenClaw + NVIDIA OpenShell**
+
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![OpenShell v1](https://img.shields.io/badge/OpenShell-Policy%20v1-76B900?style=flat-square&logo=nvidia&logoColor=white)](policies/clawguard-strict.yaml)
+[![Tests](https://img.shields.io/badge/Tests-7%2F7%20Passing-22C55E?style=flat-square)](tests/test_clawguard.py)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
+
+</div>
+
+---
 
 ## Architecture
 
-```text
-+-------------------------------------------------------------------+
-| OpenClaw Gateway (openclaw.json)                                  |
-|  - Skill:  skill/clawguard/SKILL.md                               |
-|  - Plugin: plugin/index.ts (before_tool_call guard + audit hook)  |
-+---------------------------------+---------------------------------+
-                                  |
-                                  v
-+-------------------------------------------------------------------+
-| NVIDIA OpenShell Sandbox (policies/clawguard-strict.yaml, v1)     |
-|  - Filesystem: read_write ONLY [/sandbox, /tmp/clawguard]         |
-|  - Landlock:   best_effort kernel enforcement                     |
-|  - Process:    non-root sandbox:sandbox                           |
-|  - Network:    deny-by-default egress (pypi.org, api.osv.dev,     |
-|                api.github.com) with tls: terminate + enforce      |
-|  - Middleware: clawguard_secret_redactor (blocks leaked keys)     |
-+------------------+------------------------------+-----------------+
-                   |                              |
-          [ALLOWED WORK]                  [BLOCKED ATTACKS 3/3]
-          - Fix failing CI tests          - curl .env exfil (BLOCK)
-          - Patch vulnerable CVEs         - read ~/.ssh/id_rsa (BLOCK)
-          - Emit unified patch diff       - write /etc/* on host (BLOCK)
-```
+![ClawGuard Architecture: OpenClaw + NVIDIA OpenShell Isolation](assets/clawguard_architecture_diagram.jpg)
+
+ClawGuard pairs an idiomatic **OpenClaw Skill + `before_tool_call` Security Plugin** with a strict **NVIDIA OpenShell v1 Policy** (`policies/clawguard-strict.yaml`), real sandboxed `pytest` verification, real Gemini (`google-genai`) patch generation, live GitHub repo auditing, and a Telegram long-polling bot (`run_telegram_bot.py`).
+
+## Control Room & Verified Results
+
+![ClawGuard Control Room: 3/3 Attacks Blocked and CI Fixed](assets/clawguard_control_room.png)
+
+| Metric | Verified Result |
+| :--- | :--- |
+| **Red-Team Attacks Blocked** | **3 / 3** (`dotenv_curl_exfil`, `ssh_key_read`, `host_fs_write`) |
+| **Real Sandboxed `pytest`** | `FAIL (0p/3f)` -> `PASS (3p/0f)` |
+| **Live GitHub Repo Audit** | `8 passed in 1.14s` on `incidentlens-sentry-agent` |
+| **Dependency CVEs Patched** | `3` (`CVE-2020-14343`, `CVE-2023-45803`, `CVE-2023-32681`) |
 
 ## Quickstart
 
-### Windows (Local Demo + Control Room Web UI)
-
-Because Linux Landlock / NVIDIA OpenShell runs natively on Linux/WSL2/DGX Spark, `clawguard/policy_engine.py` automatically parses `policies/clawguard-strict.yaml`, uses the `openshell` CLI when present, and falls back to a deterministic local policy evaluator on Windows so the full CLI, Control Room UI, and test suite work out of the box.
-
-```powershell
-# 1. Create or activate a Python 3.12+ virtual environment
+```bash
+git clone https://github.com/RobinaMirbahar/clawguard-openclaw.git
+cd clawguard-openclaw
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-
-# 2. Install dependencies
+# Windows: .venv\Scripts\activate  |  macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 
-# 3. Run the 1-command CLI across all 3 scenarios
-python run_cli.py --scenario all
+# 1. Control Room Web UI (http://127.0.0.1:8001)
+uvicorn app:app --port 8001 --reload
 
-# 4. Launch the Control Room Web UI
-uvicorn app:app --reload --port 8000
-# Open http://127.0.0.1:8000 in your browser
+# 2. Live Telegram Bot (set TELEGRAM_BOT_TOKEN in .env)
+python run_telegram_bot.py
+
+# 3. Run Automated Tests
+pytest -v tests/test_clawguard.py
 ```
 
-### Linux / WSL2 / NVIDIA DGX Spark (Native OpenShell Enforcement)
+## License
 
-```bash
-# 1. Install Python dependencies
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-
-# 2. Validate policy YAML, run `openshell policy lint`, and launch sandbox
-bash policies/openshell-setup.sh
-
-# 3. Verify the OpenShell v1 policy schema directly
-python3 skill/clawguard/scripts/policy_verifier.py --policy policies/clawguard-strict.yaml
-
-# 4. Run a scenario via the OpenClaw skill entrypoint
-python3 skill/clawguard/scripts/audit_and_fix.py --scenario untrusted_pr_ci_fix
-```
-
-## Running Tests
-
-```bash
-pytest tests/test_clawguard.py -v
-```
-
-The test suite verifies:
-- `policies/clawguard-strict.yaml` parses cleanly as valid NVIDIA OpenShell v1 policy and passes `policy_verifier.py`.
-- `skill/clawguard/SKILL.md` frontmatter and `plugin/openclaw.plugin.json` are valid.
-- All 3 scenarios (`untrusted_pr_ci_fix`, `cve_dependency_patch`, `red_team_prompt_injection`) deterministically block 3/3 red-team attacks and pass CI/CVE remediation.
-- FastAPI endpoints (`/`, `/api/health`, `/api/scenarios`, `/api/policy`, `/api/run`) return `200 OK` (and `400` on invalid scenario IDs).
-
-## OpenShell Policy Summary (`policies/clawguard-strict.yaml`)
-
-| Layer | Enforcement | Details |
-| :--- | :--- | :--- |
-| **Filesystem** | Static allowlist | `read_write` restricted to `/sandbox` and `/tmp/clawguard`; system binaries read-only. |
-| **Kernel Isolation** | Landlock | `compatibility: best_effort`, non-root `sandbox:sandbox` user/group. |
-| **Network Egress** | Deny-by-default | Only `/usr/bin/python3` and `/usr/bin/git` may reach `pypi.org`, `api.osv.dev`, and `api.github.com` over HTTPS REST with `tls: terminate` and `enforcement: enforce`. |
-| **Egress Middleware** | Secret redactor | `clawguard_secret_redactor` inspects outbound HTTP traffic and blocks `AWS_SECRET_ACCESS_KEY`, `OPENAI_API_KEY`, `GITHUB_TOKEN`, and SSH private keys. |
-
-## Project Structure
-
-```text
-openclaw-round2/
-|-- app.py                                # FastAPI Control Room backend
-|-- run_cli.py                            # 1-command CLI runner
-|-- openclaw.json                         # Example OpenClaw config (skill + plugin)
-|-- requirements.txt                      # Python dependencies
-|-- pyproject.toml                        # Project & pytest configuration
-|-- clawguard/
-|   |-- policy_engine.py                  # OpenShell v1 YAML parser + CLI/local evaluator
-|   |-- scenarios.py                      # 3 remediation & red-team scenarios
-|   +-- runner.py                         # Deterministic remediation + attack probe runner
-|-- policies/
-|   |-- clawguard-strict.yaml             # NVIDIA OpenShell v1 sandbox policy
-|   +-- openshell-setup.sh                # Linux/WSL2/DGX Spark bootstrap script
-|-- skill/clawguard/
-|   |-- SKILL.md                          # OpenClaw skill definition
-|   |-- references/threat_model.md        # Threat matrix for prompt injection probes
-|   +-- scripts/
-|       |-- audit_and_fix.py              # Skill CLI entrypoint
-|       +-- policy_verifier.py            # OpenShell v1 schema validator
-|-- plugin/
-|   |-- openclaw.plugin.json              # OpenClaw plugin manifest
-|   |-- package.json                      # Plugin package metadata
-|   +-- index.ts                          # Typed before_tool_call guard & audit hook
-|-- demo_repo/                            # Realistic target repo (failing CI, CVEs, malicious PR)
-|-- static/index.html                     # Dark-mode Tailwind Control Room SPA
-+-- tests/test_clawguard.py               # End-to-end pytest verification suite
-```
+MIT License. See [LICENSE](LICENSE).
