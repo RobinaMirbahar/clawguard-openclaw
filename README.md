@@ -55,3 +55,7 @@ pytest -v tests/test_clawguard.py
 ## License
 
 MIT License. See [LICENSE](LICENSE).
+
+---
+
+⭐ Star this repo if you found it useful! 🐛 Found a bug? [Report it here](https://github.com/RobinaMirbahar/clawguard-openclaw/issues) · 🍌 Check out the new Nano Banana project: [embroidery-samurai-nano-banana-veo](https://github.com/RobinaMirbahar/embroidery-samurai-nano-banana-veo)
